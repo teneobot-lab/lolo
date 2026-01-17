@@ -153,25 +153,38 @@ const App: React.FC = () => {
 
   const handleFullSync = async () => {
     if (!settings.viteGasUrl || !settings.viteGasUrl.includes('script.google.com')) {
-        showToast('URL Google Apps Script belum dikonfigurasi!', 'warning');
+        showToast('Google Apps Script URL is not configured!', 'warning');
         return false;
     }
     
     setIsSaving(true);
     try {
-        const fullData = { inventory: items, transactions, rejectItems, rejectLogs, suppliers, users, settings };
+        const fullData = {
+            inventory: items,
+            transactions,
+            rejectItems,
+            rejectLogs,
+            suppliers,
+            users,
+            settings
+        };
+        
+        showToast('Initializing Cloud Synchronization...', 'info');
         const result = await syncBackendData(settings.viteGasUrl, 'full_sync' as any, fullData);
+        
         if (result.success) {
-            showToast('Sync Google Sheets Berhasil!', 'success');
+            showToast('Cloud Database Synchronized Successfully!', 'success');
             const now = new Date().toISOString();
-            setSettings(prev => ({ ...prev, lastSheetSync: now }));
-            saveToStorage('smartstock_settings', { ...settings, lastSheetSync: now });
+            const updatedSettings = { ...settings, lastSheetSync: now };
+            setSettings(updatedSettings);
+            saveToStorage('smartstock_settings', updatedSettings);
             return true;
         } else {
-            showToast('Gagal Sync ke Spreadsheet', 'error');
+            showToast(`Synchronization Failed: ${result.message || 'Unknown Error'}`, 'error');
             return false;
         }
-    } catch (e) {
+    } catch (e: any) {
+        showToast(`Network Error: ${e.message}`, 'error');
         return false;
     } finally {
         setIsSaving(false);
@@ -194,26 +207,26 @@ const App: React.FC = () => {
     }));
   };
 
-  const addItem = (item: InventoryItem) => { setItems(prev => [...prev, item]); showToast(`${item.name} ditambahkan`, 'success'); };
-  const addBatchItems = (newItems: InventoryItem[]) => { setItems(prev => [...prev, ...newItems]); showToast(`Berhasil impor ${newItems.length} barang`, 'success'); };
-  const updateItem = (updatedItem: InventoryItem) => { setItems(prev => prev.map(item => item.id === updatedItem.id ? updatedItem : item)); showToast(`${updatedItem.name} diperbarui`, 'success'); };
-  const deleteItem = (id: string) => { setItems(prev => prev.filter(item => item.id !== id)); showToast('Barang dihapus', 'warning'); };
+  const addItem = (item: InventoryItem) => { setItems(prev => [...prev, item]); showToast(`${item.name} added to inventory`, 'success'); };
+  const addBatchItems = (newItems: InventoryItem[]) => { setItems(prev => [...prev, ...newItems]); showToast(`Successfully imported ${newItems.length} items`, 'success'); };
+  const updateItem = (updatedItem: InventoryItem) => { setItems(prev => prev.map(item => item.id === updatedItem.id ? updatedItem : item)); showToast(`${updatedItem.name} record updated`, 'success'); };
+  const deleteItem = (id: string) => { setItems(prev => prev.filter(item => item.id !== id)); showToast('Item purged from records', 'warning'); };
 
   const processTransaction = (transaction: Transaction) => {
     const updatedInventory = calculateStockChange(items, transaction);
     setTransactions(prev => [transaction, ...prev]);
     setItems(updatedInventory);
-    showToast(`Transaksi ${transaction.type} diproses`, 'success');
+    showToast(`Transaction ${transaction.type} finalized`, 'success');
   };
 
   const updateTransaction = (updatedTx: Transaction) => {
     setTransactions(prev => prev.map(tx => tx.id === updatedTx.id ? updatedTx : tx));
-    showToast('Transaksi diperbarui', 'success');
+    showToast('Transaction log modified', 'success');
   };
 
   const deleteTransaction = (id: string) => {
     setTransactions(prev => prev.filter(tx => tx.id !== id));
-    showToast('Transaksi dihapus', 'warning');
+    showToast('Transaction voided', 'warning');
   };
 
   const calculateStockChange = (currentItems: InventoryItem[], tx: Transaction): InventoryItem[] => {
@@ -346,7 +359,7 @@ const App: React.FC = () => {
                 <button onClick={() => loadData()} className="p-2 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-all"><RefreshCw className="w-5 h-5" /></button>
             </div>
         </header>
-        <main className="flex-1 overflow-hidden p-8">
+        <main className="flex-1 overflow-hidden p-8 overflow-y-auto custom-scrollbar">
             {currentView === AppView.DASHBOARD && <Dashboard items={items} transactions={transactions} />}
             {currentView === AppView.INVENTORY && <InventoryTable items={items} onAddItem={addItem} onBatchAdd={addBatchItems} onUpdateItem={updateItem} onDeleteItem={deleteItem} userRole={currentUser.role} columns={tablePrefs.inventory} onToggleColumn={(id) => toggleColumn('inventory', id)} />}
             {currentView === AppView.TRANSACTIONS && <TransactionManager inventory={items} transactions={transactions} onProcessTransaction={processTransaction} onUpdateTransaction={updateTransaction} onDeleteTransaction={deleteTransaction} userRole={currentUser.role} columns={tablePrefs.transactions} onToggleColumn={(id) => toggleColumn('transactions', id)} />}

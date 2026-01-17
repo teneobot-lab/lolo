@@ -2,6 +2,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { InventoryItem } from "../types";
 
+// Initialize AI client using process.env.API_KEY directly as per @google/genai guidelines
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
 const formatInventoryContext = (items: InventoryItem[]): string => {
@@ -18,8 +19,11 @@ const formatInventoryContext = (items: InventoryItem[]): string => {
 };
 
 export const getInventoryInsights = async (items: InventoryItem[]): Promise<string> => {
+  if (!process.env.API_KEY) return "AI Insights unavailable: API Key not configured.";
+
   try {
     const inventoryData = formatInventoryContext(items);
+    // Use ai.models.generateContent with the appropriate model for text analysis tasks
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: `
@@ -34,6 +38,7 @@ export const getInventoryInsights = async (items: InventoryItem[]): Promise<stri
         Format the output as clean Markdown.
       `,
     });
+    // Correctly accessing the text output from GenerateContentResponse using the .text property
     return response.text || "No insights generated.";
   } catch (error) {
     console.error("Gemini Insight Error:", error);
@@ -45,8 +50,11 @@ export const chatWithInventoryBot = async (
   query: string, 
   items: InventoryItem[]
 ): Promise<string> => {
+  if (!process.env.API_KEY) return "SmartStock Agent unavailable: API Key not configured.";
+
   try {
     const inventoryData = formatInventoryContext(items);
+    // Initialize chat session using the chats.create pattern from the latest SDK
     const chat = ai.chats.create({
       model: 'gemini-3-flash-preview',
       config: {
@@ -68,7 +76,9 @@ export const chatWithInventoryBot = async (
       },
     });
 
+    // Use sendMessage to interact with the model within the established chat context
     const response = await chat.sendMessage({ message: query });
+    // Directly retrieve the text property from the response object
     return response.text || "I didn't catch that.";
   } catch (error) {
     console.error("Gemini Chat Error:", error);
